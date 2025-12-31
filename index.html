@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Midnight Celebration</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@700&family=Pacifico&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+         :root {
+            --bg-color: #05070a;
+            /* Deep dark background from image */
+            --clock-color: #ffffff;
+            --accent-color: #808080;
+            /* Grey for notification/secondary digits */
+        }
+        
+        body {
+            margin: 0;
+            height: 100vh;
+            background-color: var(--bg-color);
+            /* Subtle dark gradient vibe */
+            background-image: radial-gradient(circle at center, #1a1f29 0%, #05070a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Poppins', sans-serif;
+            overflow: hidden;
+        }
+        /* --- TOP UI ELEMENTS --- */
+        
+        .top-ui-container {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0 20px;
+            box-sizing: border-box;
+            z-index: 20;
+        }
+        /* Aesthetic Notification Bar */
+        
+        #notification-bar {
+            background: rgba(255, 255, 255, 0.15);
+            /* Grey aesthetic transparency */
+            backdrop-filter: blur(10px);
+            padding: 12px 40px;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            /* Initial State: Hidden slightly above screen */
+            transform: translateY(-150%);
+            opacity: 0;
+            transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+            /* Bouncy slide down */
+        }
+        
+        #notification-bar.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        
+        #notification-text {
+            font-family: 'Pacifico', cursive;
+            /* Cute aesthetic script font */
+            color: #ffffff;
+            font-size: 1.8rem;
+            margin: 0;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            white-space: nowrap;
+        }
+        /* Full Screen Button */
+        
+        #fs-toggle {
+            position: absolute;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: var(--accent-color);
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s, color 0.3s;
+        }
+        
+        #fs-toggle:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        /* --- CLOCK --- */
+        
+        #clock-container {
+            position: relative;
+            z-index: 10;
+        }
+        
+        #clock {
+            font-size: 15vw;
+            font-weight: 700;
+            color: var(--clock-color);
+            /* Tight spacing for that bold digital look */
+            letter-spacing: -2px;
+            display: flex;
+            align-items: baseline;
+        }
+        /* The grey/dimmed look for seconds (simulating the reference images) */
+        
+        .seconds-group {
+            color: var(--accent-color);
+            opacity: 0.8;
+        }
+        /* Subtle animation for seconds ticking */
+        
+        .tick-animation {
+            animation: slightSlideUp 0.2s ease-out;
+        }
+        
+        @keyframes slightSlideUp {
+            0% {
+                transform: translateY(5%);
+                opacity: 0.5;
+            }
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="top-ui-container">
+        <div id="notification-bar">
+            <p id="notification-text">Happy New Year! 🎉</p>
+        </div>
+        <button id="fs-toggle" title="Toggle Fullscreen">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+    </div>
+
+    <div id="clock-container">
+        <div id="clock">
+            <span id="hm-display">11:59</span><span style="margin: 0 1vw;">:</span><span id="s-display" class="seconds-group">50</span>
+        </div>
+    </div>
+
+
+    <script>
+        // --- CONFIGURATION ---
+        // START TIME: 11:59:50 PM (To test quickly)
+        let hours = 11;
+        let minutes = 58;
+        let seconds = 50;
+        let period = "PM";
+
+        let celebrationTriggered = false;
+
+        // DOM Elements
+        const hmDisplay = document.getElementById('hm-display');
+        const sDisplay = document.getElementById('s-display');
+        const notificationBar = document.getElementById('notification-bar');
+        const notificationText = document.getElementById('notification-text');
+        const fsToggle = document.getElementById('fs-toggle');
+
+        // --- CLOCK LOGIC ---
+        function updateClock() {
+            seconds++;
+
+            // Add ticking animation class
+            sDisplay.classList.remove('tick-animation');
+            void sDisplay.offsetWidth; // Trigger reflow to restart animation
+            sDisplay.classList.add('tick-animation');
+
+            // Time Math
+            if (seconds >= 60) {
+                seconds = 0;
+                minutes++;
+            }
+            if (minutes >= 60) {
+                minutes = 0;
+                hours++;
+                if (hours === 12) {
+                    period = period === "PM" ? "AM" : "PM";
+                }
+                // Reset after 12 (waiting for 12:00:00 AM specifically)
+                if (hours > 12) {
+                    hours = 1;
+                }
+            }
+
+            // Formatting
+            const hStr = hours.toString();
+            const mStr = minutes.toString().padStart(2, '0');
+            const sStr = seconds.toString().padStart(2, '0');
+
+            // Update Display
+            hmDisplay.textContent = `${hStr}:${mStr}`;
+            sDisplay.textContent = sStr;
+
+            // --- TRIGGER AT 12:00:00 AM ---
+            if (hours === 12 && minutes === 0 && seconds === 0 && period === "AM" && !celebrationTriggered) {
+                triggerMidnight();
+            }
+        }
+
+        function triggerMidnight() {
+            celebrationTriggered = true;
+
+            // 1. Show Notification Bar (slides down)
+            notificationBar.classList.add('show');
+
+            // 2. Start BIG Confetti
+            launchConfetti();
+
+            // 3. Switch to Happy Birthday after 3 seconds
+            setTimeout(() => {
+                // Fade out text briefly
+                notificationText.style.opacity = 0;
+                setTimeout(() => {
+                    notificationText.innerHTML = "Happy Birthday! 🎂";
+                    notificationText.style.opacity = 1;
+                    // Small extra burst for birthday
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: {
+                            y: 0.6
+                        }
+                    });
+                }, 500);
+            }, 3000);
+        }
+
+        // --- CONFETTI ---
+        function launchConfetti() {
+            // Fire from center
+            confetti({
+                particleCount: 150,
+                spread: 100,
+                origin: {
+                    y: 0.6
+                }, // Slightly lower than center
+                colors: ['#FFD700', '#ffffff', '#FF69B4', '#00BFFF'] // Gold, white, pink, blue
+            });
+
+            // Fire from sides a moment later
+            setTimeout(() => {
+                confetti({
+                    particleCount: 50,
+                    angle: 60,
+                    spread: 55,
+                    origin: {
+                        x: 0
+                    }
+                });
+                confetti({
+                    particleCount: 50,
+                    angle: 120,
+                    spread: 55,
+                    origin: {
+                        x: 1
+                    }
+                });
+            }, 500);
+        }
+
+        // --- FULLSCREEN TOGGLE ---
+        fsToggle.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error attempting to enable fullscreen: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        });
+
+        // Start Timer (runs every 1000ms = 1 second)
+        setInterval(updateClock, 1000);
+    </script>
+</body>
+
+</html>
